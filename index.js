@@ -2,37 +2,48 @@ const express = require("express");
 const puppeteer = require("puppeteer");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 let browser;
 let page;
 
-// 🚀 start browser
+// 🚀 Start Puppeteer safely on Render
 (async () => {
-  browser = await puppeteer.launch({
-    headless: false, // 👈 IMPORTANT: real visible browser
-    args: ["--start-maximized"],
-  });
+  try {
+    browser = await puppeteer.launch({
+      headless: "new",
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+      args: [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-gpu",
+        "--single-process"
+      ]
+    });
 
-  page = await browser.newPage();
+    page = await browser.newPage();
+    await page.setViewport({ width: 1366, height: 768 });
 
-  await page.setViewport({ width: 1366, height: 768 });
-
-  console.log("🚀 Real browser mode ready");
+    console.log("✅ Puppeteer launched");
+  } catch (err) {
+    console.error("❌ Puppeteer failed:", err);
+  }
 })();
 
-// 🟢 UI (controls real browser)
+// 🌐 UI
 app.get("/", (req, res) => {
   res.send(`
 <!DOCTYPE html>
 <html>
 <head>
-<title>Real Browser</title>
+<title>Mini Browser</title>
 <style>
-body { font-family: Arial; background:#111; color:white; margin:0; }
+body { margin:0; font-family:Arial; background:#111; color:white; }
 #bar { display:flex; gap:5px; padding:10px; background:#222; }
 input { flex:1; padding:6px; }
-button { padding:6px 10px; }
+button { padding:6px 10px; cursor:pointer; }
+#status { padding:8px; color:#aaa; }
 </style>
 </head>
 <body>
@@ -45,7 +56,7 @@ button { padding:6px 10px; }
   <button onclick="go()">Go</button>
 </div>
 
-<h3 style="padding:10px;">Check your REAL Chrome window 👇</h3>
+<div id="status">Ready</div>
 
 <script>
 async function go() {
@@ -56,7 +67,15 @@ async function go() {
     url = "https://" + url;
   }
 
-  await fetch("/go?url=" + encodeURIComponent(url));
+  document.getElementById("status").innerText = "Loading...";
+
+  const res = await fetch("/go?url=" + encodeURIComponent(url));
+
+  if (res.ok) {
+    document.getElementById("status").innerText = "Loaded";
+  } else {
+    document.getElementById("status").innerText = "Load failed";
+  }
 }
 
 async function back() {
@@ -77,29 +96,52 @@ async function reload() {
   `);
 });
 
-// 🌐 NAVIGATION (REAL BROWSER CONTROL)
+// 🌍 Navigation
 app.get("/go", async (req, res) => {
-  const url = req.query.url;
-  await page.goto(url, { waitUntil: "networkidle2" });
-  res.send("ok");
+  try {
+    const url = req.query.url;
+    if (!page) return res.status(500).send("Browser not ready");
+
+    await page.goto(url, {
+      waitUntil: "networkidle2",
+      timeout: 60000
+    });
+
+    res.send("ok");
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Load failed");
+  }
 });
 
 app.get("/back", async (req, res) => {
-  await page.goBack();
-  res.send("ok");
+  try {
+    if (page) await page.goBack();
+    res.send("ok");
+  } catch {
+    res.send("ok");
+  }
 });
 
 app.get("/forward", async (req, res) => {
-  await page.goForward();
-  res.send("ok");
+  try {
+    if (page) await page.goForward();
+    res.send("ok");
+  } catch {
+    res.send("ok");
+  }
 });
 
 app.get("/reload", async (req, res) => {
-  await page.reload();
-  res.send("ok");
+  try {
+    if (page) await page.reload();
+    res.send("ok");
+  } catch {
+    res.send("ok");
+  }
 });
 
-// 🚀 start server
+// 🚀 Start server
 app.listen(PORT, () => {
-  console.log(`http://localhost:${PORT}`);
+  console.log("🚀 Running on port " + PORT);
 });
