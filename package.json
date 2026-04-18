@@ -1,20 +1,14 @@
 {
-  "name": "grego",
+  "name": "mini-browser",
   "version": "1.0.0",
-  "description": "",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
     "postinstall": "npx puppeteer browsers install chrome"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
-    "express": "^5.2.1",
-    "puppeteer": "^24.41.0"
+    "express": "^4.18.2",
+    "puppeteer": "^22.0.0"
   }
 }
-
